@@ -177,6 +177,7 @@
       <span class="group-label">Rooms</span>
       <button data-view="inside" aria-pressed="false">Sitting room</button>
       <button data-view="bedroom" aria-pressed="false">Bedroom</button>
+      <button data-view="watson" aria-pressed="false">Watson's room</button>
       <button data-view="kitchen" aria-pressed="false">Kitchen</button>
       <button data-view="empty" aria-pressed="false">Empty house</button>
     </div>
@@ -1365,6 +1366,11 @@ Object.assign(M, {
 });
 
 const R0 = { x0: -3.05, x1: 3.05, z0: -0.37, z1: -6.5, y0: 4.2, y1: 8.0 };
+// the upper flight, from the sitting room to Watson's landing: a broad first step, then sixteen more up the left wall.
+// `well` is where the opening in the ceiling starts.
+const UP = { x1: -2.2, z0: -2.72, zs: -3.25, tread: 0.22, z1: -6.55, rise: 4 / 17, well: -4.0 };
+const slab0 = (key, x0, x1, y0, y1, z0, z1) => box(key, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+const upY = z => R0.y0 + UP.rise * (z > UP.zs ? 1 : Math.min(17, 2 + Math.floor((UP.zs - z) / UP.tread)));
 {
   const cz = (R0.z0 + R0.z1) / 2, dz = R0.z0 - R0.z1;
   // shell
@@ -1374,12 +1380,27 @@ const R0 = { x0: -3.05, x1: 3.05, z0: -0.37, z1: -6.5, y0: 4.2, y1: 8.0 };
   // balustrade round the stairwell (open at the top step, toward the landing)
   box('wood', 0.06, 0.06, 2.0, -1.02, 5.1, -4.3);
   box('wood', 1.24, 0.06, 0.06, -1.61, 5.1, -3.3);
-  box('wood', 0.06, 0.06, 2.0, -2.2, 5.1, -4.3);
   for (let z = -3.46; z >= -5.3; z -= 0.16) box('wood', 0.03, 0.9, 0.03, -1.02, 4.65, z);
   for (let x = -2.2; x <= -1.02; x += 0.16) box('wood', 0.03, 0.9, 0.03, x, 4.65, -3.3);
-  for (let z = -3.46; z >= -5.3; z -= 0.16) box('wood', 0.03, 0.9, 0.03, -2.2, 4.65, z);
-  for (const [nx, nz] of [[-1.02, -3.3], [-2.2, -3.3], [-2.2, -5.3], [-1.02, -5.3]]) { box('wood', 0.1, 1.05, 0.1, nx, 4.72, nz); sphere('wood', 0.06, nx, 5.3, nz); }
-  box('hallCeil', 6.1, 0.1, dz, 0, R0.y1 + 0.05, cz);
+  for (const [nx, nz] of [[-1.02, -3.3], [-2.2, -3.3], [-1.02, -5.3]]) { box('wood', 0.1, 1.05, 0.1, nx, 4.72, nz); sphere('wood', 0.06, nx, 5.3, nz); }
+  // seventeen more steps, up the left wall to Watson's landing, with a cupboard front closing in the space beneath
+  { const X = R0.x0, w = UP.x1 - X, cx = (X + UP.x1) / 2;
+    for (let k = 1; k <= 16; k++) {
+      const a = k === 1 ? UP.z0 : UP.zs - UP.tread * (k - 2), b = UP.zs - UP.tread * (k - 1), top = R0.y0 + UP.rise * k, d = a - b, c = (a + b) / 2;
+      box('wood', w, top - R0.y0, d, cx, (R0.y0 + top) / 2, c); box('wood', w + 0.02, 0.028, d + 0.03, cx + 0.01, top - 0.014, c + 0.015);
+      box('carpet', 0.52, 0.01, d + 0.032, cx, top + 0.005, c + 0.016); box('carpet', 0.52, UP.rise, 0.008, cx, top - UP.rise / 2, a + 0.034);
+      const bh = Math.min(0.78, R0.y1 - top); if (k > 1) for (const o of [0.055, -0.055]) box('wood', 0.026, bh, 0.026, UP.x1 - 0.03, top + bh / 2, c + o);
+    }
+    box('carpet', 0.52, UP.rise, 0.008, cx, R0.y0 + UP.rise * 16.5, UP.z1 + 0.034); box('wood', w, 0.3, 0.02, cx, R0.y0 + 3.86, UP.z1 + 0.012);
+    const slope = Math.atan2(UP.rise, UP.tread), rail = (z0, up, th, wd, x) => { const top = R0.y1 - 0.02, y0 = R0.y0 + UP.rise * 1.5 + up, run = Math.min((top - y0) / UP.rise * UP.tread, 3.3), L = run / Math.cos(slope); box('wood', wd, th, L, x, y0 + run * UP.rise / UP.tread / 2, z0 - run / 2, slope); };
+    rail(-3.25, 0.86, 0.055, 0.065, UP.x1 - 0.03);
+    // the string, and panels under it
+    { const s = new THREE.Shape(), yz = z => R0.y0 + UP.rise * 2 + (UP.zs - z) * UP.rise / UP.tread; s.moveTo(3.25, R0.y0); s.lineTo(6.5, R0.y0); s.lineTo(6.5, 7.72); s.lineTo(3.25, yz(-3.25) - 0.27); s.closePath();
+      for (const [a, b] of [[3.75, 4.45], [4.6, 5.35], [5.5, 6.3]]) { const h = new THREE.Path(), t = z => yz(-z) - 0.42; h.moveTo(a, R0.y0 + 0.25); h.lineTo(b, R0.y0 + 0.25); h.lineTo(b, t(b)); h.lineTo(a, t(a)); h.closePath(); s.holes.push(h); }
+      const g = new THREE.ExtrudeGeometry(s, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 }); g.rotateY(Math.PI / 2); g.translate(UP.x1, 0, 0); addGeo('dado', g); }
+    for (const e of [0, 1]) slab0('dado', X, UP.x1 + 0.02, R0.y1 - 0.02, R0.y1 + 0.2, UP.well - 0.02 * e, UP.well + 0.02 * (1 - e)); slab0('dado', UP.x1 - 0.01, UP.x1 + 0.02, R0.y1 - 0.02, R0.y1 + 0.2, UP.well, -6.5);
+  }
+  slab0('hallCeil', UP.x1, R0.x1, R0.y1, R0.y1 + 0.1, R0.z0, R0.z1); slab0('hallCeil', R0.x0, UP.x1, R0.y1, R0.y1 + 0.1, R0.z0, UP.well);
   box('wallpaper', 0.1, 3.8, dz, R0.x0 - 0.05, 6.1, cz);
   box('wallpaper', 0.1, 3.8, dz, R0.x1 + 0.05, 6.1, cz);
   // the back wall, with the bedroom door at the head of the stairs
@@ -1415,7 +1436,8 @@ const R0 = { x0: -3.05, x1: 3.05, z0: -0.37, z1: -6.5, y0: 4.2, y1: 8.0 };
   for (const [w, d, x, z] of [[0.04, dz, R0.x0 + 0.02, cz], [0.04, dz, R0.x1 - 0.02, cz], [6.1, 0.04, 0, R0.z1 + 0.02]]) {
     if (w < 1) box('dado', w, 0.95, d, x, 4.68, z);
     else for (const [a, b] of [[R0.x0, -2.1], [-1.12, R0.x1]]) box('dado', b - a, 0.95, d, (a + b) / 2, 4.68, z);
-    box('frieze', w < 1 ? 0.004 : w, 0.335, d < 1 ? 0.004 : d, w < 1 ? (x < 0 ? R0.x0 + 0.002 : R0.x1 - 0.002) : x, 7.6125, d < 1 ? R0.z1 + 0.002 : z);
+    if (w < 1 && x < 0) box('frieze', 0.004, 0.335, R0.z0 - UP.well, R0.x0 + 0.002, 7.6125, (R0.z0 + UP.well) / 2);   // the left wall stops at the stairs
+    else box('frieze', w < 1 ? 0.004 : w, 0.335, d < 1 ? 0.004 : d, w < 1 ? R0.x1 - 0.002 : x, 7.6125, d < 1 ? R0.z1 + 0.002 : z);
   }
   box('frieze', 0.004, 0.335, 1.9, bf - 0.002, 7.6125, fz);
   box('frieze', 0.445, 0.335, 0.004, fx - 0.2225, 7.6125, fz + 0.952);
@@ -1426,8 +1448,8 @@ const R0 = { x0: -3.05, x1: 3.05, z0: -0.37, z1: -6.5, y0: 4.2, y1: 8.0 };
   for (const s of ['L', 'R']) wallRun('dado', IN.dadoRail, s, R0.z1, R0.z0, 5.12);
   wallRun('dado', IN.dadoRail, 'B', R0.x0, -2.12, 5.12); wallRun('dado', IN.dadoRail, 'B', -1.1, R0.x1, 5.12);
   for (const [prof, y, key] of [[IN.picture, 7.4, 'dado'], [IN.cornice, 7.78, 'hallCeil']]) {
-    for (const s of ['L', 'R']) wallRun(key, prof, s, R0.z1, R0.z0, y);
-    wallRun(key, prof, 'B', R0.x0, R0.x1, y);
+    wallRun(key, prof, 'L', UP.well, R0.z0, y); wallRun(key, prof, 'R', R0.z1, R0.z0, y);
+    wallRun(key, prof, 'B', UP.x1, R0.x1, y);
     // and round the chimney breast
     wallRun(key, prof, 'R', fz - 0.95, fz + 0.95, y, bf);
     wallRun(key, prof, 'B', bf, fx, y, fz + 0.95);
@@ -1619,14 +1641,13 @@ const R0 = { x0: -3.05, x1: 3.05, z0: -0.37, z1: -6.5, y0: 4.2, y1: 8.0 };
     sg.computeVertexNormals(); sg.translate(-1.3, 5.36, -2.5); addGeo('redShade', sg, false);
   }
 
-  // portraits: General Gordon newly framed, Henry Ward Beecher unframed
-  box('gilt', 0.04, 0.78, 0.64, R0.x0 + 0.02, 6.55, -2.4);
-  plane('gordon', 0.54, 0.68, R0.x0 + 0.045, 6.55, -2.4, Math.PI / 2);
+  // portraits: General Gordon newly framed (Henry Ward Beecher, unframed, is up in Watson's room)
+  box('gilt', 0.04, 0.78, 0.64, R0.x0 + 0.02, 6.35, -3.15);
+  plane('gordon', 0.54, 0.68, R0.x0 + 0.045, 6.35, -3.15, Math.PI / 2);
   M.gordon = new THREE.MeshStandardMaterial({ map: makePortrait(5, true), roughness: 0.4 });
-  plane('beecher', 0.4, 0.5, R0.x0 + 0.03, 6.25, -5.6, Math.PI / 2);
   M.beecher = new THREE.MeshStandardMaterial({ map: makePortrait(8, false), roughness: 0.8 });
   // V.R. in bullet-pocks
-  plane('vr', 1.1, 0.86, R0.x0 + 0.03, 6.4, -4.1, Math.PI / 2);
+  plane('vr', 1.1, 0.86, R0.x0 + 0.03, 6.55, -1.75, Math.PI / 2);
   M.vr = new THREE.MeshStandardMaterial({ map: makeVR(), transparent: true, roughness: 0.9, depthWrite: false });
 }
 
@@ -1896,9 +1917,9 @@ function framed(kind, seed, w, h, x, y, z, ry) {
   part(new THREE.PlaneGeometry(w, h), makePainting(seed, kind), 0, 0, 0.012, g);
   g.position.set(x, y, z); g.rotation.y = ry; room.add(g); return g;
 }
-framed('landscape', 11, 0.62, 0.46, R0.x0 + 0.02, 6.55, -1.35, Math.PI / 2);
-framed('sea', 12, 0.5, 0.38, R0.x0 + 0.02, 6.35, -5.0, Math.PI / 2);
-framed('portrait', 13, 0.36, 0.46, R0.x0 + 0.02, 5.85, -5.0, Math.PI / 2);
+framed('landscape', 11, 0.62, 0.46, R0.x0 + 0.02, 7.05, -4.0, Math.PI / 2);
+framed('sea', 12, 0.5, 0.38, R0.x0 + 0.02, 7.95, -4.8, Math.PI / 2);
+framed('portrait', 13, 0.36, 0.46, R0.x0 + 0.02, 8.65, -5.5, Math.PI / 2);
 OLD.paintBig = framed('landscape', 14, 0.9, 0.55, 1.15, 7.25, R0.z1 + 0.02, 0);
 framed('portrait', 15, 0.38, 0.5, 2.3, 7.25, R0.z1 + 0.02, 0);
 OLD.paintSide = framed('sea', 16, 0.55, 0.42, R0.x1 - 0.02, 6.55, -1.3, -Math.PI / 2);
@@ -2002,15 +2023,15 @@ const FIRE_LAYER = 2;
 const ENV_LAYER = 3;
 fireLight.shadow.camera.layers.set(FIRE_LAYER);
 const gasLight = new THREE.PointLight(0xffc48a, 6.5, 8, 2); gasLight.position.set(0, 7.08, -3.3); scene.add(gasLight);
-const stairLight = new THREE.PointLight(0xffb36a, 5, 5, 2); stairLight.position.set(-2.6, 6.2, -5.9); scene.add(stairLight);
+const stairLight = new THREE.PointLight(0xffb36a, 5, 5, 2); stairLight.position.set(-1.61, 6.85, -6.0); scene.add(stairLight);
 // the reading lamp throws a warm pool over the papers on the table
 const deskLight = new THREE.PointLight(0xffa868, 1.6, 3.2, 2); deskLight.position.set(-1.3, 5.34, -2.5); scene.add(deskLight);
 // light from the street (or the day) coming in through the three windows, faded in only while you are in the room
 RectAreaLightUniformsLib.init();
 const winLight = new THREE.RectAreaLight(0x8ea4cc, 0, 5.6, 3.0);
 winLight.position.set(0, 6.05, R0.z0 - 0.03); winLight.lookAt(0, 6.05, -4); scene.add(winLight);
-rod('brass', [[-3.04, 6.2, -5.9], [-2.98, 6.18, -5.9], [-2.93, 6.22, -5.9], [-2.92, 6.27, -5.9]], 0.008);
-lathe('globe', [[0.016, 0], [0.034, 0.01], [0.056, 0.035], [0.068, 0.07], [0.07, 0.1], [0.064, 0.125], [0.074, 0.145]], -2.92, 6.27, -5.9, 22);
+rod('brass', [[-1.61, 6.7, -6.49], [-1.61, 6.68, -6.43], [-1.61, 6.72, -6.38], [-1.61, 6.77, -6.37]], 0.008);
+lathe('globe', [[0.016, 0], [0.034, 0.01], [0.056, 0.035], [0.068, 0.07], [0.07, 0.1], [0.064, 0.125], [0.074, 0.145]], -1.61, 6.77, -6.37, 22);
 const flames = [];
 {
   const fm = flameTex();
@@ -2088,6 +2109,7 @@ const annex = new THREE.Group(); scene.add(annex);
 const autoDoors = [];
 const BED = { x0: -3.05, x1: 2.4, z0: -6.6, z1: -11.0, y0: 4.2, y1: 7.6 };
 const KIT = { x0: -3.05, x1: 3.05, z0: -6.65, z1: -11.2, y0: 0.45, y1: 3.95 };
+const WAT = { x0: -3.05, x1: 3.05, z0: -7.77, z1: -11.2, y0: 8.2, y1: 10.9 };
 const EMP = { x0: -0.95, x1: 5.15, z0: 18.55, zm: 21.5, z1: 25.6, y0: 4.2, y1: 7.9, wellX: 3.95 };
 const ar = mulberry32(1894);
 const amat = (color, roughness = 0.8, more = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...more });
@@ -2107,6 +2129,20 @@ function makeSprigPaper() {
   }
   speckle(g, S, S, r, 5000, 0.05);
   return tex(c, { repeat: 1 / 0.9 });
+}
+function makeRegimental() {
+  // Watson's paper: plain regimental stripes, slate blue on buff
+  const S = 512, r = mulberry32(66), [c, g] = makeCanvas(S, S);
+  g.fillStyle = '#c3b896'; g.fillRect(0, 0, S, S);
+  for (let x = 0; x < S; x += 128) { g.fillStyle = '#7f8c94'; g.fillRect(x + 20, 0, 44, S); g.fillStyle = '#5d6b76'; g.fillRect(x + 12, 0, 4, S); g.fillRect(x + 68, 0, 4, S); g.fillStyle = 'rgba(140,60,46,.55)'; g.fillRect(x + 95, 0, 3, S); }
+  speckle(g, S, S, r, 6000, 0.05);
+  return tex(c, { repeat: 1 / 0.8 });
+}
+function makeBark() {
+  // London plane: olive bark flaking off in cream patches
+  const S = 256, r = mulberry32(67), [c, g] = makeCanvas(S, S); g.fillStyle = '#6d6a54'; g.fillRect(0, 0, S, S);
+  for (let k = 0; k < 130; k++) { g.fillStyle = ['#8f8a6c', '#a8a184', '#565440', '#77745a'][k % 4]; g.beginPath(); g.ellipse(r() * S, r() * S, 5 + r() * 16, 8 + r() * 24, r() * 0.6 - 0.3, 0, 7); g.fill(); }
+  speckle(g, S, S, r, 3000, 0.12); return tex(c, { repeat: 1 });
 }
 function makePeeling() {
   // twenty years without a tenant: the paper has browned, run with damp, and come away from the plaster in tongues
@@ -2254,6 +2290,12 @@ function labelTex(lines, w, h, { bg = '#e8dfc6', ink = '#1a120c', size = 40, fon
 
 Object.assign(M, {
   sprig: amat(0xffffff, 0.92, { map: makeSprigPaper() }),
+  regiment: amat(0xffffff, 0.92, { map: makeRegimental() }),
+  bark: amat(0xffffff, 0.95, { map: makeBark() }),
+  navyCloth: amat(0x2a3548, 0.95, { side: THREE.DoubleSide }),
+  greyBlanket: amat(0x77766f, 1),
+  scarlet: amat(0x8a1c1a, 0.9),
+  hide: amat(0x3d271a, 0.55),
   peeling: amat(0xffffff, 0.95, { map: makePeeling() }),
   quarry: amat(0xffffff, 0.42, { map: makeQuarry() }),
   glazed: amat(0xffffff, 0.16, { map: makeGlazed() }),
@@ -2277,7 +2319,7 @@ Object.assign(M, {
 });
 M.oldPlaster.map = M.limewash.map;
 if (M.boards.map) { M.bareBoards.map = M.boards.map; M.bareBoards.normalMap = M.boards.normalMap; M.bareBoards.color.set(0xcfc4b4); }
-const ANNEX_KEYS = ['sprig', 'peeling', 'quarry', 'glazed', 'limewash', 'oldPlaster', 'oldPaint', 'kitGreen', 'copper', 'tin', 'linen', 'ticking', 'counterpane', 'print', 'willow', 'rogues', 'stoneware', 'scrubbed', 'bareBoards', 'dust', 'web'];
+const ANNEX_KEYS = ['regiment', 'navyCloth', 'greyBlanket', 'scarlet', 'hide', 'sprig', 'peeling', 'quarry', 'glazed', 'limewash', 'oldPlaster', 'oldPaint', 'kitGreen', 'copper', 'tin', 'linen', 'ticking', 'counterpane', 'print', 'willow', 'rogues', 'stoneware', 'scrubbed', 'bareBoards', 'dust', 'web'];
 
 // ---------- joinery shared by the new rooms ----------
 // a wall in the x-y plane, `d` thick from z towards +z, with openings
@@ -2648,6 +2690,183 @@ const KIT_DOOR = [-2.92, -2.2];
 }
 function hv3(x, y, z) { return new THREE.Vector3(x, y, z); }
 
+// ================= Dr Watson's bedroom, on the second floor at the back, above Holmes's =================
+const WAT_DOOR = [-2.45, -1.65];
+{
+  const { x0, x1, z0, z1, y0, y1 } = WAT, WX = [-1.4, 1.4], cz = (z0 + z1) / 2;
+  // a small second-floor landing at the top of the stairs
+  { const lz = -7.65, lx = -1.2;
+    slab('boards', x0, lx, y0 - 0.12, y0, UP.z1, z0); slab('hallCeil', x0, lx + 0.1, y1, y1 + 0.1, UP.well, z0);
+    slab('wallpaper', x0 - 0.1, x0, 8.0, y1, UP.well, z0); slab('wallpaper', lx, lx + 0.1, y0, y1, -6.5, z0);
+    slab('wallpaper', UP.x1, UP.x1 + 0.1, 8.0, y1, UP.well, -6.5); slab('wallpaper', UP.x1, lx, y0 - 0.12, y1, -6.5, -6.55);
+    slab('wallpaper', x0, UP.x1 + 0.1, 8.0, y1, UP.well, UP.well + 0.1);
+    wallZ('wallpaper', x0, lx, y0, y1, lz - 0.1, 0.1, [rectPath(WAT_DOOR[0], y0 + 0.001, WAT_DOOR[1], y0 + 2.05)]);
+    architrave('dado', WAT_DOOR[0], WAT_DOOR[1], y0, y0 + 2.05, lz, 1);
+    slab('dado', x0, x0 + 0.025, y0, y0 + 0.18, UP.z1, lz); slab('dado', lx - 0.025, lx, y0, y0 + 0.18, -6.55, lz); slab('dado', UP.x1, lx, y0, y0 + 0.18, -6.55, -6.575);
+    slab('dado', x0, WAT_DOOR[0] - 0.1, y0, y0 + 0.18, lz, lz + 0.025); slab('dado', WAT_DOOR[1] + 0.1, lx, y0, y0 + 0.18, lz, lz + 0.025);
+    // a gas bracket to light the last few steps
+    rod('brass', [[lx - 0.01, 9.95, -7.1], [lx - 0.07, 9.93, -7.1], [lx - 0.12, 9.97, -7.1], [lx - 0.13, 10.02, -7.1]], 0.008);
+    lathe('globe', [[0.016, 0], [0.034, 0.01], [0.056, 0.035], [0.068, 0.07], [0.07, 0.1], [0.064, 0.125], [0.074, 0.145]], lx - 0.13, 10.02, -7.1, 22); }
+
+  // shell
+  slab('boards', x0, x1, y0 - 0.12, y0, z0, z1); slab('hallCeil', x0, x1, y1, y1 + 0.1, z0, z1);
+  slab('regiment', x0 - 0.12, x0, y0, y1, z0, z1); slab('regiment', x1, x1 + 0.12, y0, y1, z0, z1);
+  wallZ('regiment', x0, x1, y0, y1, z0, 0.02, [rectPath(WAT_DOOR[0], y0 + 0.001, WAT_DOOR[1], y0 + 2.05)]);
+  wallZ('regiment', x0, x1, y0, y1, z1 - 0.25, 0.25, WX.map(x => rectPath(x - 0.55, y0 + 0.78, x + 0.55, y0 + 2.4)));
+  trims('dado', WAT, z0, z1, { cornice: 'hallCeil', gap: [WAT_DOOR[0] - 0.1, WAT_DOOR[1] + 0.1] });
+  architrave('dado', WAT_DOOR[0], WAT_DOOR[1], y0, y0 + 2.05, z0, -1);
+  autoDoor({ x: (WAT_DOOR[0] + WAT_DOOR[1]) / 2, y: y0 + 0.005, z: z0 + 0.04, w: 0.8, h: 2.04, mat: M.dado, side: -1, swing: -1 });
+  for (const x of WX) {
+    sashIn('paint', x, y0 + 0.78, y0 + 2.4, 1.1, z1 - 0.15);
+    architrave('dado', x - 0.55, x + 0.55, y0 + 0.78, y0 + 2.4, z1, 1, true);
+    for (const e of [-1, 1]) drapeCloth('navyCloth', x + (e < 0 ? -0.84 : 0.52), x + (e < 0 ? -0.52 : 0.84), y0 + 0.62, y0 + 2.5, z1 + 0.11, 4, 0.026, x + e);
+    const pole = new THREE.CylinderGeometry(0.013, 0.013, 1.8, 10); pole.rotateZ(Math.PI / 2); pole.translate(x, y0 + 2.52, z1 + 0.11); addGeo('brassIn', pole);
+    for (const e of [-1, 1]) { sphere('brassIn', 0.026, x + e * 0.91, y0 + 2.52, z1 + 0.11); box('brassIn', 0.02, 0.02, 0.11, x + e * 0.87, y0 + 2.52, z1 + 0.055); }
+  }
+
+  // the bed: an iron cot made the way the Army taught him, blanket drawn tight and a spare folded square at the foot
+  { const bz = -8.4, bh = x1 - 0.08, bf = x1 - 2.06, mx = (bh + bf) / 2;
+    for (const [x, h] of [[bh, 1.15], [bf, 0.8]]) {
+      for (const e of [-1, 1]) { cyl('ironIn', 0.018, 0.02, h, 12, x, y0 + h / 2, bz + e * 0.47); sphere('brassIn', 0.03, x, y0 + h + 0.02, bz + e * 0.47); }
+      for (const y of [0.4, h - 0.05]) rod('ironIn', [[x, y0 + y, bz - 0.47], [x, y0 + y, bz], [x, y0 + y, bz + 0.47]], 0.012);
+      for (let k = -2; k <= 2; k++) cyl('ironIn', 0.007, 0.007, h - 0.45, 8, x, y0 + (h + 0.35) / 2, bz + k * 0.155);
+    }
+    for (const e of [-1, 1]) box('ironIn', 1.96, 0.045, 0.03, mx, y0 + 0.38, bz + e * 0.45);
+    const pad = (key, w, h, d, x, y, z, r) => { const g = new RoundedBoxGeometry(w, h, d, 4, r); g.translate(x, y, z); addGeo(key, g); };
+    pad('ticking', 1.92, 0.18, 0.9, mx, y0 + 0.48, bz, 0.05);
+    pad('greyBlanket', 1.4, 0.25, 0.96, bf + 0.74, y0 + 0.475, bz, 0.05);
+    pad('linen', 0.24, 0.254, 0.966, bf + 1.4, y0 + 0.477, bz, 0.05);
+    { const g = new THREE.SphereGeometry(1, 32, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const q = v => Math.sign(v) * Math.pow(Math.abs(v), 0.55); p.setXYZ(i, q(p.getX(i)) * 0.17, p.getY(i) * 0.075, q(p.getZ(i)) * 0.33); } g.computeVertexNormals(); g.translate(bh - 0.24, y0 + 0.635, bz); addGeo('linen', g, false); }
+    for (let k = 0; k < 3; k++) pad(k === 1 ? 'scarlet' : 'greyBlanket', 0.34, 0.045, 0.62, bf + 0.26, y0 + 0.625 + k * 0.045, bz, 0.018);
+
+    // bedside table: the service revolver lies in the drawer, left a little open; his brother's watch and a candle on top
+    const tx = x1 - 0.27, tz = bz - 0.78, ty = y0 + 0.68;
+    box('mahog', 0.44, 0.03, 0.4, tx, ty, tz); for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box('mahog', 0.034, 0.66, 0.034, tx + a * 0.18, y0 + 0.33, tz + b * 0.16);
+    for (const e of [-1, 1]) box('mahog', 0.38, 0.13, 0.015, tx, ty - 0.08, tz + e * 0.17); box('mahog', 0.015, 0.13, 0.36, tx + 0.19, ty - 0.08, tz); box('mahog', 0.38, 0.012, 0.36, tx, y0 + 0.22, tz);
+    const dx = tx - 0.21; box('mahog', 0.018, 0.12, 0.33, dx - 0.19, ty - 0.08, tz); box('deal', 0.36, 0.01, 0.31, dx, ty - 0.135, tz); for (const e of [-1, 1]) box('deal', 0.36, 0.08, 0.01, dx, ty - 0.1, tz + e * 0.155); sphere('brassIn', 0.014, dx - 0.21, ty - 0.08, tz);
+    const gun = new THREE.Group(), steel = amat(0x33363c, 0.3, { metalness: 0.9 }); gun.position.set(dx - 0.1, ty - 0.112, tz - 0.01); gun.rotation.set(0, 0.15, 0); annex.add(gun);
+    part(CYL, steel, 0, 0, -0.07, gun, [0.008, 0.13, 0.008]).rotation.x = Math.PI / 2; part(CYL, steel, 0, 0, 0.02, gun, [0.019, 0.045, 0.019]).rotation.x = Math.PI / 2; part(BOX, steel, 0, 0, 0.05, gun, [0.014, 0.03, 0.05]);
+    { const s = part(new RoundedBoxGeometry(0.022, 0.034, 0.1, 3, 0.01), M.wood, 0.035, 0, 0.09, gun); s.rotation.y = 0.9; const r = part(new THREE.TorusGeometry(0.014, 0.0025, 6, 18), steel, 0.02, 0, 0.045, gun); r.rotation.x = Math.PI / 2; }
+    { const w = part(CYL, M.gilt, tx - 0.09, ty + 0.021, tz + 0.09, annex, [0.024, 0.011, 0.024]); w.rotation.y = 0.4; part(CYL, M.china, tx - 0.09, ty + 0.027, tz + 0.09, annex, [0.02, 0.002, 0.02]); rod('gilt', [[-0.065, 0, 0.09], [-0.03, 0.001, 0.12], [0.02, 0.001, 0.1], [0.05, 0.001, 0.14]], 0.0025, tx, ty + 0.018, tz); }
+    lathe('brassIn', [[0.001, 0], [0.06, 0], [0.066, 0.012], [0.03, 0.014], [0.014, 0.02], [0.014, 0.05], [0.02, 0.055], [0.001, 0.056]], tx + 0.08, ty + 0.015, tz - 0.06, 24); cyl('wax', 0.011, 0.011, 0.1, 14, tx + 0.08, ty + 0.12, tz - 0.06); }
+
+  // his campaign trunk at the foot of the bed, and the medical bag ready on top of it
+  { const tx = 0.68, tz = -8.38, w = 0.42, d = 0.86, h = 0.4;
+    const g = new RoundedBoxGeometry(w, h, d, 2, 0.012); g.translate(tx, y0 + 0.03 + h / 2, tz); addGeo('hide', g);
+    for (const e of [-0.3, 0.3]) { box('dado', w + 0.014, h + 0.012, 0.035, tx, y0 + 0.03 + h / 2, tz + e); box('brassIn', 0.012, 0.05, 0.028, tx - w / 2 - 0.01, y0 + 0.3, tz + e); }
+    box('soot', w + 0.004, 0.006, d + 0.004, tx, y0 + 0.31, tz);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [0.05, h + 0.01]) box('brassIn', 0.05, 0.05, 0.05, tx + a * (w / 2 - 0.021), y0 + c + 0.0, tz + b * (d / 2 - 0.021));
+    box('brassIn', 0.012, 0.07, 0.06, tx - w / 2 - 0.004, y0 + 0.31, tz);
+    const lab = part(new THREE.PlaneGeometry(0.46, 0.15), amat(0xffffff, 0.75, { map: labelTex(['John H. Watson, M.D.', 'Late Indian Army'], 512, 168, { bg: '#33211a', ink: '#dccb9c', size: 48 }) }), tx - w / 2 - 0.005, y0 + 0.17, tz, annex); lab.rotation.y = -Math.PI / 2;
+    // the bag
+    const bag = new THREE.Group(), lea = amat(0x17110d, 0.42); bag.position.set(tx, y0 + 0.445, tz + 0.1); bag.rotation.y = 1.45; annex.add(bag);
+    const b = new RoundedBoxGeometry(0.4, 0.25, 0.2, 6, 0.045), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / 0.25 + 0.5; p.setZ(i, p.getZ(i) * (1.12 - 0.85 * t * t)); p.setX(i, p.getX(i) * (1 - 0.1 * t)); } b.computeVertexNormals(); part(b, lea, 0, 0.125, 0, bag);
+    part(BOX, M.brassIn, 0, 0.25, 0, bag, [0.34, 0.014, 0.022]); part(BOX, M.brassIn, 0, 0.235, 0.022, bag, [0.05, 0.04, 0.014]);
+    part(new THREE.TorusGeometry(0.075, 0.009, 8, 24, Math.PI), lea, 0, 0.252, 0, bag); }
+
+  // the writing desk under the window, with the case he is half way through
+  { const tx = 1.4, tz = z1 + 0.42, ty = y0 + 0.75;
+    box('mahog', 1.3, 0.035, 0.62, tx, ty, tz); box('hide', 1.02, 0.004, 0.42, tx, ty + 0.0185, tz + 0.04);
+    for (const e of [-1, 1]) { slab('mahog', tx + e * 0.62, tx + e * 0.3, y0 + 0.06, ty - 0.017, tz - 0.27, tz + 0.27); for (const [a, b] of [[0.08, 0.27], [0.29, 0.48], [0.5, 0.71]]) { const g = new RoundedBoxGeometry(0.28, b - a, 0.02, 2, 0.006); g.translate(tx + e * 0.46, y0 + (a + b) / 2, tz + 0.275); addGeo('mahog', g); sphere('brassIn', 0.012, tx + e * 0.46, y0 + (a + b) / 2, tz + 0.295); } }
+    const [c, g] = makeCanvas(256, 340), r = mulberry32(221); g.fillStyle = '#efe7d2'; g.fillRect(0, 0, 256, 340); g.fillStyle = '#1c1a2c'; g.textAlign = 'center'; g.font = 'italic 21px "IM Fell English", Georgia, serif'; g.fillText('The Adventure of', 128, 34); g.fillText('the Speckled Band', 128, 60);
+    g.strokeStyle = 'rgba(28,26,44,.75)'; g.lineWidth = 1.3; for (let y = 86; y < 250; y += 14) { let x = 24; g.beginPath(); g.moveTo(x, y); while (x < 228 - r() * 16) { x += 3 + r() * 4; g.lineTo(x, y - r() * 5); } g.stroke(); }
+    const ms = amat(0xffffff, 0.9, { map: tex(c) }), sheet = new THREE.PlaneGeometry(0.21, 0.28); sheet.rotateX(-Math.PI / 2);
+    part(sheet, ms, tx, ty + 0.024, tz + 0.08, annex).rotation.y = 0.12;
+    box('paper', 0.21, 0.05, 0.28, tx - 0.36, ty + 0.043, tz + 0.02, 0, -0.08); part(sheet, ms, tx - 0.36, ty + 0.069, tz + 0.02, annex).rotation.y = -0.05; box('paper', 0.21, 0.002, 0.28, tx + 0.2, ty + 0.0215, tz + 0.02, 0, -0.35);
+    // ink, pen, and his stethoscope
+    lathe('china', [[0.001, 0], [0.04, 0], [0.042, 0.03], [0.02, 0.042], [0.02, 0.05], [0.013, 0.05], [0.001, 0.03]], tx + 0.02, ty + 0.018, tz - 0.17, 20); rod('dado', [[0, 0.004, 0], [0.06, 0.006, -0.04], [0.13, 0.008, -0.09]], 0.004, tx + 0.09, ty + 0.022, tz + 0.12);
+    const tube = amat(0x2a1512, 0.6), tg = pts => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), 40, 0.005, 8);
+    part(tg([[0, 0.01, 0.14], [0.02, 0.008, 0.06], [-0.04, 0.008, 0], [-0.03, 0.01, -0.07], [-0.07, 0.01, -0.13]]), tube, tx + 0.43, ty + 0.018, tz + 0.06, annex); part(tg([[-0.04, 0.012, 0], [0.03, 0.01, -0.05], [0.02, 0.01, -0.12]]), tube, tx + 0.43, ty + 0.018, tz + 0.06, annex);
+    part(CYL, M.brassIn, tx + 0.43, ty + 0.027, tz + 0.215, annex, [0.021, 0.014, 0.021]);
+    // the battered tin dispatch-box, crammed with papers
+    const bx = tx - 0.45, bz = tz - 0.19; slab('castIron', bx - 0.15, bx + 0.15, ty + 0.018, ty + 0.17, bz - 0.09, bz + 0.09); slab('castIron', bx - 0.156, bx + 0.156, ty + 0.15, ty + 0.185, bz - 0.096, bz + 0.096); rod('brassIn', [[-0.04, 0, 0], [-0.035, 0.025, 0], [0.035, 0.025, 0], [0.04, 0, 0]], 0.004, bx, ty + 0.185, bz);
+    // a plain bentwood chair
+    const ch = new THREE.Group(); ch.position.set(tx - 0.05, y0, tz + 0.72); ch.rotation.y = 0.25; annex.add(ch);
+    part(new THREE.CylinderGeometry(0.2, 0.19, 0.03, 32), M.wood, 0, 0.45, 0, ch); part(new THREE.CylinderGeometry(0.16, 0.16, 0.008, 28), M.ticking, 0, 0.468, 0, ch); part(new THREE.TorusGeometry(0.15, 0.009, 8, 28), M.wood, 0, 0.25, 0, ch).rotation.x = Math.PI / 2;
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const l = part(CYL, M.wood, a * 0.155, 0.225, b * 0.15, ch, [0.014, 0.45, 0.014]); l.rotation.set(b * -0.06, 0, a * 0.06); }
+    for (const [w, h] of [[0.18, 0.95], [0.11, 0.83]]) part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-w, 0.45, 0.14], [-w * 1.05, 0.7, 0.18], [-w * 0.6, h - 0.04, 0.22], [0, h, 0.225], [w * 0.6, h - 0.04, 0.22], [w * 1.05, 0.7, 0.18], [w, 0.45, 0.14]].map(q => new THREE.Vector3(...q))), 40, 0.012, 8), M.wood, 0, 0, 0, ch); }
+
+  // chest of drawers between the windows: brushes squared up, shaving things, a photograph
+  { const cx = 0, cw = 0.92, dz = z1 + 0.27, ty = y0 + 0.92; slab('mahog', cx - cw / 2, cx + cw / 2, y0 + 0.06, ty - 0.02, z1 + 0.03, z1 + 0.48); box('mahog', cw + 0.06, 0.035, 0.5, cx, ty, z1 + 0.27); slab('mahog', cx - cw / 2 - 0.01, cx + cw / 2 + 0.01, y0, y0 + 0.08, z1 + 0.03, z1 + 0.49);
+    for (const [a, b] of [[0.11, 0.38], [0.4, 0.64], [0.66, 0.87]]) { const g = new RoundedBoxGeometry(cw - 0.08, b - a, 0.02, 2, 0.007); g.translate(cx, y0 + (a + b) / 2, z1 + 0.485); addGeo('mahog', g); for (const e of [-1, 1]) lathe('brassIn', [[0.001, -0.016], [0.016, -0.01], [0.018, 0], [0.012, 0.012], [0.001, 0.016]], cx + e * 0.27, y0 + (a + b) / 2, z1 + 0.505, 14); }
+    slab('linen', cx - 0.36, cx + 0.36, ty + 0.0175, ty + 0.0205, z1 + 0.12, z1 + 0.44);
+    for (const ox of [-0.24, -0.15]) { const g = new RoundedBoxGeometry(0.06, 0.02, 0.17, 3, 0.009); g.translate(cx + ox, ty + 0.045, dz + 0.02); addGeo('mahog', g); box('ticking', 0.05, 0.016, 0.15, cx + ox, ty + 0.028, dz + 0.02); }
+    lathe('china', [[0.001, 0], [0.034, 0], [0.042, 0.03], [0.045, 0.075], [0.04, 0.075], [0.035, 0.03], [0.001, 0.012]], cx + 0.26, ty + 0.02, dz + 0.02, 24); lathe('dado', [[0.001, 0], [0.013, 0], [0.01, 0.03], [0.015, 0.05], [0.001, 0.055]], cx + 0.16, ty + 0.02, dz + 0.06, 16); lathe('ticking', [[0.001, 0], [0.011, 0], [0.019, 0.04], [0.001, 0.052]], cx + 0.16, ty + 0.07, dz + 0.06, 16);
+    // a small standing glass
+    { const g = new THREE.TorusGeometry(0.13, 0.012, 10, 40); g.rotateX(-0.12); g.translate(cx, ty + 0.23, dz - 0.1); addGeo('mahog', g); const m = new THREE.CircleGeometry(0.125, 36); m.rotateX(-0.12); m.translate(cx, ty + 0.23, dz - 0.098); addGeo('mirror', m, false); for (const e of [-1, 1]) box('mahog', 0.016, 0.24, 0.02, cx + e * 0.15, ty + 0.13, dz - 0.1); box('mahog', 0.34, 0.02, 0.1, cx, ty + 0.028, dz - 0.1); }
+    // the letters he tests eyes with
+    const [c, g] = makeCanvas(256, 340); g.fillStyle = '#ece5d0'; g.fillRect(0, 0, 256, 340); g.fillStyle = '#17140f'; g.textAlign = 'center'; [['E', 84, 84], ['F P', 54, 146], ['T O Z', 38, 194], ['L P E D', 28, 232], ['P E C F D', 20, 262], ['E D F C Z P', 14, 285], ['F E L O P Z D', 10, 303]].forEach(([t, s, y]) => { g.font = `bold ${s}px Georgia, serif`; g.fillText(t, 128, y); });
+    part(new THREE.PlaneGeometry(0.4, 0.53), amat(0xffffff, 0.85, { map: tex(c) }), cx, y0 + 1.78, z1 + 0.006, annex); box('dado', 0.42, 0.016, 0.016, cx, y0 + 2.05, z1 + 0.012); }
+
+  // washstand in the corner by the desk
+  { const wx = x1 - 0.27, wz = -9.98, wy = y0 + 0.78; box('marble', 0.46, 0.03, 0.62, wx, wy, wz); box('marble', 0.02, 0.2, 0.62, x1 - 0.045, wy + 0.11, wz); box('mahog', 0.42, 0.1, 0.58, wx, wy - 0.065, wz); box('mahog', 0.4, 0.025, 0.56, wx, y0 + 0.2, wz);
+    for (const e of [-1, 1]) for (const f of [-1, 1]) box('mahog', 0.04, 0.72, 0.04, wx + e * 0.18, y0 + 0.36, wz + f * 0.26);
+    lathe('china', [[0.001, 0], [0.07, 0], [0.075, 0.015], [0.15, 0.08], [0.175, 0.115], [0.168, 0.115], [0.14, 0.08], [0.06, 0.025], [0.001, 0.02]], wx, wy + 0.015, wz, 32);
+    lathe('china', [[0.001, 0.03], [0.05, 0.03], [0.055, 0.04], [0.085, 0.1], [0.085, 0.15], [0.05, 0.22], [0.045, 0.26], [0.06, 0.3], [0.052, 0.3], [0.036, 0.26], [0.001, 0.2]], wx, wy + 0.015, wz, 28); rod('china', [[0, 0.28, 0.05], [0, 0.26, 0.11], [0, 0.2, 0.12], [0, 0.13, 0.085]], 0.009, wx, wy + 0.015, wz); }
+
+  // the fireplace: small, tidy, laid but not lit
+  { const fz = -9.75, fx = x0;
+    slab('regiment', fx, fx + 0.3, y0, y1, fz - 0.62, fz + 0.62); for (const e of [-1, 1]) slab('dado', fx + 0.3, fx + 0.34, y0, y0 + 1.06, fz + e * 0.44 - 0.11, fz + e * 0.44 + 0.11); slab('dado', fx + 0.3, fx + 0.34, y0 + 0.86, y0 + 1.06, fz - 0.55, fz + 0.55); slab('dado', fx + 0.28, fx + 0.52, y0 + 1.06, y0 + 1.1, fz - 0.66, fz + 0.66);
+    const s = new THREE.Shape(); s.moveTo(-0.34, 0); s.lineTo(0.34, 0); s.lineTo(0.34, 0.87); s.lineTo(-0.34, 0.87); s.closePath(); const a = new THREE.Path(); a.moveTo(-0.2, 0.04); a.lineTo(0.2, 0.04); a.lineTo(0.2, 0.48); a.absarc(0, 0.48, 0.2, 0, Math.PI, false); a.closePath(); s.holes.push(a);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 2, curveSegments: 20 }); g.rotateY(Math.PI / 2); g.translate(fx + 0.31, y0, fz); addGeo('castIron', g); plane('soot', 0.5, 0.8, fx + 0.305, y0 + 0.4, fz, Math.PI / 2);
+    for (let k = -3; k <= 3; k++) box('castIron', 0.014, 0.16, 0.014, fx + 0.38, y0 + 0.18, fz + k * 0.052); for (const y of [0.11, 0.26]) box('castIron', 0.016, 0.016, 0.38, fx + 0.38, y0 + y, fz);
+    for (let k = 0; k < 9; k++) { const c = new THREE.IcosahedronGeometry(0.03 + ar() * 0.02, 0); c.translate(fx + 0.345 + ar() * 0.02, y0 + 0.18 + ar() * 0.05, fz - 0.15 + k * 0.038); addGeo('soot', c); }
+    slab('marble', fx + 0.3, fx + 0.72, y0, y0 + 0.03, fz - 0.6, fz + 0.6);
+    // on the mantel: candlesticks, a tobacco jar of ship's, his pipe
+    const my = y0 + 1.1, mx = fx + 0.4; for (const e of [-1, 1]) { lathe('brassIn', [[0.001, 0], [0.05, 0], [0.05, 0.01], [0.018, 0.03], [0.012, 0.09], [0.02, 0.11], [0.012, 0.13], [0.018, 0.17], [0.001, 0.172]], mx, my, fz + e * 0.52, 20); cyl('wax', 0.01, 0.01, 0.13, 12, mx, my + 0.235, fz + e * 0.52); }
+    lathe('stoneware', [[0.001, 0], [0.055, 0], [0.06, 0.02], [0.06, 0.12], [0.05, 0.135], [0.062, 0.14], [0.05, 0.155], [0.014, 0.165], [0.016, 0.18], [0.001, 0.185]], mx, my, fz + 0.3, 24);
+    lathe('wood', [[0.001, 0], [0.014, 0.002], [0.021, 0.02], [0.018, 0.045], [0.012, 0.045], [0.001, 0.02]], mx, my, fz + 0.12, 14); rod('soot', [[0, 0.02, 0], [0.01, 0.018, -0.06], [0.02, 0.03, -0.13]], 0.005, mx, my, fz + 0.12);
+    // over it, the map of the campaign that sent him home
+    const [mc, q] = makeCanvas(512, 400), r = mulberry32(1880); q.fillStyle = '#ddcfa6'; q.fillRect(0, 0, 512, 400);
+    for (let k = 0; k < 46; k++) { const x = 170 + r() * 320, y = 20 + (x - 170) * -0.25 + 90 + r() * 90; q.strokeStyle = 'rgba(90,64,34,.6)'; q.lineWidth = 1.4; for (let j = 0; j < 5; j++) { q.beginPath(); q.moveTo(x + j * 5, y); q.lineTo(x + j * 5 - 4, y + 12 + r() * 6); q.stroke(); } }
+    q.strokeStyle = '#8a3a2a'; q.lineWidth = 4; q.beginPath(); [[30, 190], [90, 250], [160, 330], [260, 350], [330, 300], [380, 210], [440, 150], [490, 60]].forEach(([x, y], n) => n ? q.lineTo(x, y) : q.moveTo(x, y)); q.stroke();
+    q.strokeStyle = '#4a6a80'; q.lineWidth = 2.5; q.beginPath(); q.moveTo(330, 110); q.bezierCurveTo(270, 220, 180, 280, 60, 260); q.stroke(); q.beginPath(); q.moveTo(480, 380); q.bezierCurveTo(430, 300, 470, 200, 500, 150); q.stroke();
+    q.fillStyle = '#241a10'; q.font = '30px "IM Fell English SC", Georgia, serif'; q.textAlign = 'center'; q.fillText('Afghanistan', 190, 60); q.font = '17px "IM Fell English", Georgia, serif'; for (const [t, x, y] of [['Kabul', 372, 128], ['Candahar', 226, 290], ['Herat', 70, 150], ['Peshawur', 446, 122], ['Quetta', 262, 376]]) { q.beginPath(); q.arc(x, y - 18, 4, 0, 7); q.fill(); q.fillText(t, x, y); }
+    q.strokeStyle = '#a01c14'; q.lineWidth = 4; q.beginPath(); q.moveTo(180, 256); q.lineTo(196, 272); q.moveTo(196, 256); q.lineTo(180, 272); q.stroke(); q.fillStyle = '#a01c14'; q.fillText('Maiwand', 150, 248); speckle(q, 512, 400, r, 3000, 0.06); q.strokeStyle = '#3a2a18'; q.lineWidth = 5; q.strokeRect(8, 8, 496, 384);
+    const map = part(new THREE.PlaneGeometry(0.86, 0.67), amat(0xffffff, 0.85, { map: tex(mc) }), fx + 0.316, y0 + 1.72, fz, annex); map.rotation.y = Math.PI / 2; for (const y of [1.375, 2.065]) { const d = new THREE.CylinderGeometry(0.012, 0.012, 0.92, 10); d.rotateX(Math.PI / 2); d.translate(fx + 0.316, y0 + y, fz); addGeo('dado', d); } }
+
+  // the bookcase: medicine below, sea stories within reach. Henry Ward Beecher, still unframed, stands on top with his Blackheath football
+  { const L = -0.42, R = 0.41, zb = z0 - 0.005, D = 0.27, H = 1.42; for (const x of [L, R]) slab('mahog', x - 0.015, x + 0.015, y0, y0 + H, zb - D, zb); slab('mahog', L, R, y0, y0 + H, zb - 0.012, zb); slab('mahog', L - 0.035, R + 0.035, y0 + H, y0 + H + 0.03, zb - D - 0.02, zb);
+    const books = [], cols = [0x3a1a16, 0x1c2c24, 0x232838, 0x5a4326, 0x6e2a20, 0x2c2420, 0x40513e, 0x7a6a48], r = mulberry32(1887);
+    for (const [sy, hh] of [[0.08, 0.27], [0.42, 0.25], [0.74, 0.23], [1.05, 0.2]]) { slab('mahog', L, R, y0 + sy - 0.02, y0 + sy, zb - D, zb); let x = L + 0.03, run = 0, col = 0, h = 0, w = 0; while (x < R - 0.075) { if (run <= 0) { run = 1 + Math.floor(r() * 6); col = cols[Math.floor(r() * cols.length)]; h = hh * (0.78 + r() * 0.22); w = 0.022 + r() * 0.026; } books.push([x + w / 2, y0 + sy + h / 2, w * 0.94, h, 0.15 + (h / hh) * 0.05, col]); x += w; run--; } }
+    const im = new THREE.InstancedMesh(BOX, amat(0xffffff, 0.65), books.length), gi = new THREE.InstancedMesh(BOX, M.gilt, books.length * 2), m4 = new THREE.Matrix4(), col = new THREE.Color();
+    books.forEach(([x, y, w, h, d, c], n) => { const zc = zb - D + 0.035 + d / 2; m4.makeScale(w, h, d).setPosition(x, y, zc); im.setMatrixAt(n, m4); im.setColorAt(n, col.set(c)); for (const [j, o] of [[0, 0.32], [1, -0.36]]) { m4.makeScale(w * 0.9, 0.005, 0.002).setPosition(x, y + o * h, zc - d / 2 - 0.0008); gi.setMatrixAt(n * 2 + j, m4); } });
+    im.castShadow = im.receiveShadow = true; annex.add(im, gi);
+    { const p = new THREE.PlaneGeometry(0.24, 0.3); p.rotateX(0.14); p.rotateY(Math.PI); p.translate(-0.3, y0 + H + 0.178, zb - 0.06); addGeo('beecher', p, false); }
+    { const g = new THREE.SphereGeometry(0.1, 32, 20); g.scale(1.42, 1, 1); part(g, amat(0x6a3a1e, 0.7), 0.12, y0 + H + 0.13, zb - 0.14, annex).rotation.y = 0.35; const l = part(BOX, M.linen, 0.12, y0 + H + 0.23, zb - 0.14, annex, [0.1, 0.004, 0.012]); l.rotation.y = 0.35; }
+  }
+
+  // pegs by the door: his ulster, the scarlet mess jacket he no longer wears, a bowler and a stick
+  { const rz = z0, ry = y0 + 1.7, px = -1.0; box('dado', 0.86, 0.1, 0.03, px, ry, rz - 0.015); box('dado', 0.92, 0.03, 0.26, px, ry + 0.26, rz - 0.13); for (const e of [-0.4, 0.4]) box('dado', 0.03, 0.18, 0.2, px + e, ry + 0.17, rz - 0.1);
+    garment(amat(0x5a4c38, 1), px - 0.25, ry - 0.02, rz - 0.05, 1.28, 0.25, { seed: 2, buttons: M.soot }).rotation.y = Math.PI; garment(M.scarlet, px + 0.27, ry - 0.02, rz - 0.05, 0.88, 0.19, { seed: 6, buttons: M.gilt }).rotation.y = Math.PI;
+    for (const e of [-0.25, 0.27]) rod('brassIn', [[px + e, ry, rz - 0.03], [px + e, ry - 0.02, rz - 0.09], [px + e, ry + 0.04, rz - 0.12]], 0.007);
+    const br = latheGeo([[0.001, 0], [0.1, 0], [0.145, 0.01], [0.15, 0.022], [0.1, 0.014], [0.098, 0.06], [0.08, 0.105], [0.04, 0.125], [0.001, 0.128]], 36); br.scale(0.92, 1, 1.08); part(br, amat(0x15130f, 0.75), px - 0.15, ry + 0.276, rz - 0.135, annex);
+    const st = part(CYL, M.wood, px + 0.52, y0 + 0.46, rz - 0.07, annex, [0.011, 0.92, 0.011]); st.rotation.x = 0.1; part(SPH, M.tin, px + 0.52, y0 + 0.93, rz - 0.024, annex, [0.02, 0.024, 0.02]); }
+
+  // a striped rug from the bazaar at Peshawur
+  { const g = new RoundedBoxGeometry(1.5, 0.012, 1.0, 1, 0.005); g.translate(-0.75, y0 + 0.006, -9.55); addGeo('counterpane', g); for (let k = 0; k < 9; k++) slab(['navyCloth', 'ticking', 'scarlet'][k % 3], -1.44 + k * 0.163, -1.36 + k * 0.163, y0 + 0.011, y0 + 0.0135, -10.03, -9.07); for (let k = 0; k < 40; k++) for (const e of [-1, 1]) box('ticking', 0.05, 0.004, 0.006, -0.75 + e * 0.77, y0 + 0.004, -10.03 + k * 0.0246); }
+}
+// ---------- the plane tree in the back yard, down to its last leaves, and the roofs beyond ----------
+{
+  const r = mulberry32(1900), leaves = [], up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion();
+  const grow = (p, d, len, rad, n) => {
+    const e = p.clone().addScaledVector(d, len), g = new THREE.CylinderGeometry(rad * 0.68, rad, len * 1.03, n > 3 ? 14 : n > 1 ? 7 : 4, 1, true);
+    q.setFromUnitVectors(up, d); g.applyQuaternion(q); g.translate((p.x + e.x) / 2, (p.y + e.y) / 2, (p.z + e.z) / 2); addGeo('bark', g);
+    if (n === 0) { if (r() < 0.8) leaves.push([e, r()]); if (r() < 0.5) leaves.push([p.clone().lerp(e, 0.5), r()]); return; }
+    const kids = n > 3 ? 4 : 3, a0 = r() * 6.28;
+    for (let k = 0; k < kids; k++) { const a = a0 + k * 6.283 / kids + r() * 0.6, s = 0.42 + r() * 0.35, nd = new THREE.Vector3(Math.cos(a) * s, 0, Math.sin(a) * s * 0.8).add(d).add(new THREE.Vector3(0, 0.12, 0)).normalize(); const nl = len * 0.76; if (e.z + nd.z * nl * 1.7 > -12.3) nd.z = -Math.abs(nd.z) * 0.6; if (e.z + nd.z * nl * 1.7 < -16.9) nd.z = Math.abs(nd.z) * 0.4; nd.normalize(); grow(e.clone().addScaledVector(d, -len * 0.06 * k), nd, len * (0.6 + r() * 0.16), rad * 0.6, n - 1); }
+  };
+  grow(new THREE.Vector3(-0.3, 0, -14.3), new THREE.Vector3(0.03, 1, 0).normalize(), 5.6, 0.24, 4);
+  const s = new THREE.Shape(); for (let k = 0; k <= 10; k++) { const a = Math.PI / 2 + k * Math.PI / 5, q2 = k % 2 ? 0.45 : 1; s[k ? 'lineTo' : 'moveTo'](Math.cos(a) * q2, Math.sin(a) * q2); }
+  const im = new THREE.InstancedMesh(new THREE.ShapeGeometry(s), amat(0xffffff, 0.8, { side: THREE.DoubleSide }), leaves.length), o = new THREE.Object3D(), c = new THREE.Color();
+  leaves.forEach(([p, v], n) => { o.position.copy(p); o.position.y -= 0.06; o.rotation.set(v * 9, v * 31, v * 17); o.scale.setScalar(0.07 + v * 0.05); o.updateMatrix(); im.setMatrixAt(n, o.matrix); im.setColorAt(n, c.setHSL(0.11 + v * 0.1, 0.55, 0.3 + v * 0.1)); });
+  scene.add(im);
+  // a brick kerb round the trunk
+  { const g = new THREE.TorusGeometry(0.75, 0.08, 6, 28); g.rotateX(Math.PI / 2); g.translate(-0.3, 0.05, -14.3); addGeo('brickFar', g); }
+  box('slate', 32, 0.12, 3.8, 0, 9.25, -18.85, 0.6);
+  for (let x = -13.5; x <= 14; x += 5.4) { box('brickFar', 1.5, 2.2, 0.7, x, 10.6, -19.6); box('stone', 1.62, 0.1, 0.82, x, 11.72, -19.6); for (let k = -1; k <= 1; k++) cyl('lintel', 0.1, 0.13, 0.5, 12, x + k * 0.45, 12.0, -19.6); }
+}
+
 // ================= Camden House, the empty house across the road =================
 const EMP_DOOR = 4.1;
 const beams = new THREE.Group(); annex.add(beams);
@@ -2914,6 +3133,8 @@ const ROOM_MODELS = [
   ['tea_set_01', { x: -0.7, y: KIT.y0 + 0.796, z: -8.83, ry: 0.1, width: 0.52, parent: annex }, null],
   ['vintage_oil_lamp', { x: BED.x1 - 0.28, y: BED.y0 + 0.715, z: -8.05, height: 0.44, parent: annex }, null],
   ['GreenChair_01', { x: -2.3, y: BED.y0, z: -10.2, ry: 2.4, height: 1.05, parent: annex }, null],
+  ['vintage_oil_lamp', { x: 1.9, y: WAT.y0 + 0.768, z: WAT.z1 + 0.26, height: 0.42, parent: annex }, null],
+  ['GreenChair_01', { x: -1.95, y: WAT.y0, z: -10.6, ry: 0.35, height: 1.05, parent: annex }, null],
 ];
 async function loadModels() {
   for (const [name, at, replaces] of ROOM_MODELS) {
@@ -3574,8 +3795,9 @@ roomCube.children.forEach(c => c.layers.set(ENV_LAYER));
 let envs = {}, activeRoom = 'empty', winK = 0;
 // Where each room is, where its window light comes from, and how far the camera may go in High view.
 const ROOMS = {
-  sitting: { view: 'inside', lo: [-2.8, 4.55, -6.2], hi: [2.35, 7.7, -0.65], cube: [0.2, 6.0, -3.3], win: [0, 6.05, R0.z0 - 0.03, -1, 5.6, 3.0, 5], fill: 0.9, exposure: 1.05, spawn: { x: -1.8, z: -2.9, floor: 4.2, yaw: -Math.PI / 2 } },
+  sitting: { view: 'inside', lo: [-2.1, 4.55, -6.2], hi: [2.35, 7.7, -0.65], cube: [0.2, 6.0, -3.3], win: [0, 6.05, R0.z0 - 0.03, -1, 5.6, 3.0, 5], fill: 0.9, exposure: 1.05, spawn: { x: -1.8, z: -2.9, floor: 4.2, yaw: -Math.PI / 2 } },
   bedroom: { view: 'bedroom', lo: [-2.8, 4.5, -10.7], hi: [2.15, 7.35, -6.85], cube: [-0.6, 5.9, -8.6], win: [-0.35, 6.1, BED.z1 + 0.03, 1, 3.9, 2.1, 9], fill: 1.3, exposure: 1.35, lamp: [2.1, 5.35, -8.05, 0xffb066, 1.6], spawn: { x: -1.6, z: -7.3, floor: 4.2, yaw: 0 } },
+  watson: { view: 'watson', lo: [-2.7, 8.5, -10.9], hi: [2.8, 10.7, -8.0], cube: [-0.4, 9.8, -9.5], win: [0, 9.8, WAT.z1 + 0.03, 1, 3.9, 1.6, 9], fill: 1.3, exposure: 1.3, lamp: [1.85, 9.35, -10.85, 0xffb066, 1.4], spawn: { x: -2.05, z: -8.25, floor: 8.2, yaw: -0.5 } },
   kitchen: { view: 'kitchen', lo: [-2.75, 0.8, -10.85], hi: [2.2, 3.65, -6.95], cube: [-0.3, 2.35, -8.2], win: [0.1, 2.45, KIT.z1 + 0.05, 1, 3.8, 1.8, 9], fill: 1.3, exposure: 1.3, lamp: [2.0, 1.2, -8.9, 0xffa868, 3], spawn: { x: -2.4, z: -7.4, floor: 0.45, yaw: -0.5 } },
   empty: { view: 'empty', lo: [-0.6, 4.5, 18.85], hi: [4.9, 7.6, 25.3], cube: [1.6, 6.0, 21.2], win: [2.1, 6.0, EMP.z0 + 0.05, 1, 5.2, 2.5, 5], fill: 1.4, exposure: 1.35, spawn: { x: 1.6, z: 21.0, floor: 4.2, yaw: 0.6 } },
 };
@@ -3672,8 +3894,9 @@ const VIEWS = {
   door: { pos: [-0.6, 1.7, 6.2], target: [door221X, 1.9, 0], text: 'The black door of 221B, its number on the lit fanlight, carriage lamps either side and the museum shop next door.' },
   window: { pos: [2.4, 6.6, 7.6], target: [0, 6.1, 0], text: 'The first-floor sitting room. Someone, or something, sits very still against the blind.' },
   across: { pos: [0.5, 1.75, 16.8], target: [0, 6.8, 0], text: 'From the far pavement, where a watcher would stand in a doorway and wait.' },
-  inside: { pos: [-2.3, 6.3, -5.8], target: [0.6, 5.4, -2.8], inside: true, text: 'Sherlock Holmes\'s sitting room. His violin and deerstalker on the table, the chemistry bench, cigars in the coal-scuttle, and V.R. in bullet-pocks on the wall.' },
+  inside: { pos: [-2.0, 6.3, -5.9], target: [0.6, 5.4, -2.8], inside: true, text: 'Sherlock Holmes\'s sitting room. His violin and deerstalker on the table, the chemistry bench, cigars in the coal-scuttle, and V.R. in bullet-pocks on the wall.' },
   bedroom: { pos: [-2.5, 6.15, -7.0], target: [0.0, 5.25, -9.2], inside: 'bedroom', text: 'Holmes\'s bedroom. Portraits of celebrated criminals on every wall, a rail of disguises, the make-up table, and a small ivory box you had better not open.' },
+  watson: { pos: [-2.6, 10.1, -8.95], target: [0.6, 8.95, -9.45], inside: 'watson', text: 'Dr Watson\'s bedroom. A bed made the Army way, his campaign trunk and medical bag, a half-written case on the desk, and the plane tree in the yard outside.' },
   kitchen: { pos: [-2.5, 2.5, -7.3], target: [0.2, 1.35, -9.1], inside: 'kitchen', text: 'Mrs Hudson\'s kitchen. The range is lit, the kettle is on, and Mr Holmes\'s tray is ready to go up, with a telegram on it.' },
   empty: { pos: [0.2, 5.75, 20.9], target: [0.18, 5.74, 19.0], inside: 'empty', text: 'Camden House, the empty house. Bare boards, peeling paper, an air-gun by the window, and straight across the road, Holmes\'s shadow on the blind.' },
 };
@@ -3712,13 +3935,16 @@ const WALK_HINT = '<small>Left stick or W A S D to walk &middot; right stick or 
 const REGION_TEXT = {
   street: 'Baker Street. Knock at 221B and walk in, or cross the road to the empty house with the board up; its door is off the latch.',
   hall: 'The hall at 221B. The seventeen steps start just inside the front door; the kitchen is at the end of the passage.',
-  sitting: VIEWS.inside.text + ' His bedroom is through the door at the head of the stairs.',
+  sitting: VIEWS.inside.text + ' His bedroom is through the door at the head of the stairs. The upper flight, along the left wall, goes to Dr Watson\'s.',
+  watson: VIEWS.watson.text, landing: 'The second-floor landing. Dr Watson\'s door is straight ahead.',
   bedroom: VIEWS.bedroom.text, kitchen: VIEWS.kitchen.text, empty: VIEWS.empty.text,
   emptyHall: 'The hall of the empty house. Unopened letters on the boards, and a bare stair going up into the dust.',
 };
 // which room (or stair, hall, street) a spot belongs to
 function regionAt(x, z, floor) {
   if (z > 18.3) return floor > 4.15 ? 'empty' : floor > 0.5 ? 'emptyStairs' : 'emptyHall';
+  if (floor > 8.1) return z < -7.7 ? 'watson' : 'landing';
+  if (floor > 4.3) return 'upstairs';
   if (z < -6.6) return floor > 3 ? 'bedroom' : 'kitchen';
   return floor >= 4.15 ? 'sitting' : floor > 0.5 && z < -1.7 ? 'stairs' : z < 0 ? 'hall' : 'street';
 }
@@ -3773,7 +3999,10 @@ function floorsAt(x, z) {
   if (doorAngle > 0.9 && inR(x, z, DX - 0.42, DX + 0.45, -0.4, 0)) f.push(0.45);
   if (inR(x, z, DX - 0.75, DX + 0.75, -6.35, -0.35) && !(z > -1.3 && x < DX - 0.15) && !(z < -1.7 && x > -2.2)) f.push(0.45);
   if (inR(x, z, -2.2, -1.0, -6.29, -1.7)) f.push(stairY(z));
-  if (inR(x, z, -2.85, 2.3, -3.3, -0.62) || inR(x, z, -2.85, -2.19, -6.3, -3.3) || inR(x, z, -1.05, 2.3, -6.3, -3.3)) f.push(4.2);
+  if (inR(x, z, -2.15, 2.3, -3.3, -0.62) || inR(x, z, -2.85, -2.15, UP.z0, -0.62) || inR(x, z, -1.05, 2.3, -6.3, -3.3)) f.push(4.2);
+  // the upper flight, Watson's landing and his room
+  if (inR(x, z, -2.85, -2.15, UP.zs, UP.z0) || inR(x, z, -2.85, -2.42, UP.z1, UP.zs)) f.push(upY(z));
+  if (inR(x, z, -2.85, -1.42, -7.45, -6.72) || inR(x, z, -2.85, -2.42, -6.8, UP.z1) || inR(x, z, -2.3, -1.8, -8.0, -7.4) || inR(x, z, -2.8, 2.8, -10.95, -7.97)) f.push(WAT.y0);
   // the bedroom, through the door at the head of the stairs
   if (inR(x, z, -1.94, -1.28, -6.95, -6.2) || inR(x, z, -2.8, 2.15, -10.75, -6.85)) f.push(BED.y0);
   // the kitchen, through the door at the end of the passage
@@ -3786,6 +4015,8 @@ function floorsAt(x, z) {
   return f;
 }
 const OBST = [
+  // Watson's room: bed and trunk, bedside table, bookcase, pegs, washstand, desk, chair, chest of drawers, hearth, armchair
+  ['r', 8.2, 0.32, 3.05, -9.02, -7.7], ['r', 8.2, 2.35, 3.05, -9.5, -8.9], ['r', 8.2, -0.65, 0.5, -8.2, -7.7], ['r', 8.2, -1.4, -0.6, -8.12, -7.7], ['r', 8.2, 2.4, 3.05, -10.42, -9.55], ['r', 8.2, 0.6, 2.2, -11.2, -10.3], ['c', 8.2, 1.35, -10.06, 0.34], ['r', 8.2, -0.6, 0.6, -11.2, -10.55], ['r', 8.2, -3.05, -2.2, -10.45, -9.05], ['c', 8.2, -1.95, -10.6, 0.5],
   // bedroom: bed, wardrobe, disguises, tin box, make-up table and stool, washstand, mantelpiece, green chair, bedside table
   ['r', 4.2, 0.1, 2.4, -9.65, -8.25], ['r', 4.2, 0.95, 2.4, -7.4, -6.6], ['r', 4.2, -0.95, 0.95, -7.12, -6.6], ['r', 4.2, -0.8, 0.12, -9.5, -8.3], ['r', 4.2, -1.1, 0.4, -11, -10.25], ['c', 4.2, -0.3, -10.15, 0.32], ['r', 4.2, 1.6, 2.4, -11, -10.3], ['r', 4.2, -3.05, -2.2, -9.7, -8.1], ['c', 4.2, -2.3, -10.2, 0.5], ['r', 4.2, 1.7, 2.4, -8.4, -7.75],
   // kitchen: range and hearth, dresser, table, sink and drainer, chair, cat
@@ -3817,9 +4048,9 @@ function step(dx, dz) {
   if (!doorOpen && dz < 0 && player.floor === 0.45 && player.z < 0.6 && player.z > -0.2 && Math.abs(player.x - DX) < 0.6)
     setCap('The door is shut. Press Knock.' + WALK_HINT);
   else if (player.floor > 4.1 && player.x > -2.4 && player.x < -0.8 && player.z > -3.6 && player.z < -3.0)
-    setCap('That is the stairwell railing. The way down is at the back of the room, past the end of either railing.' + WALK_HINT);
+    setCap('That is the stairwell railing. The way down is at the back of the room, past the end of the right-hand railing.' + WALK_HINT);
   else if (player.floor > 4.1 && player.z < -3.2 && player.z > -5.45 && (Math.abs(player.x + 2.2) < 0.2 || Math.abs(player.x + 1.02) < 0.2))
-    setCap('Keep going toward the back wall. The railing ends there and the top step is on your side.' + WALK_HINT);
+    setCap('Keep going toward the back wall. The railing ends there, by the top step.' + WALK_HINT);
   else if (player.floor === 0.45 && player.z < -1.6 && player.x < -2.1)
     setCap('The bottom step is back toward the front door. Step onto the stairs from there.' + WALK_HINT);
 }
@@ -3849,8 +4080,12 @@ function updateWalk(dt) {
 
   // captions follow where you are
   const r = regionAt(player.x, player.z, player.floor);
-  if (r !== region && ROOMS[r]) setRoom(r);
-  if (r === 'stairs' || r === 'emptyStairs') {
+  if (r !== region && (ROOMS[r] || r === 'upstairs')) setRoom(ROOMS[r] ? r : 'sitting');
+  if (r === 'upstairs') {
+    const n = Math.round((player.floor - R0.y0) / UP.rise);
+    if (n !== lastStep || region !== r) setCap(`Step ${n} of 17, up to Dr Watson's room.` + WALK_HINT);
+    lastStep = n;
+  } else if (r === 'stairs' || r === 'emptyStairs') {
     const n = Math.round((player.floor - 0.45) / 0.22);
     if (n !== lastStep || region !== r) setCap((r === 'emptyStairs' ? `Step ${n} of 17, bare wood. Each one creaks.` : n === 17 ? 'Seventeen. Mr Sherlock Holmes\'s sitting room.' : `Step ${n} of 17.`) + WALK_HINT);
     lastStep = n;
@@ -3873,12 +4108,12 @@ function enterWalk() {
 }
 function exitWalk() {
   walking = false; controls.enabled = true; sticksEl.hidden = true;
-  const r = regionAt(player.x, player.z, player.floor); inside = ROOMS[r] ? r : null; applyMode();
+  const r = regionAt(player.x, player.z, player.floor); inside = ROOMS[r] ? r : r === 'upstairs' || r === 'landing' ? 'sitting' : null; applyMode();
   walkBtn.setAttribute('aria-pressed', 'false'); highBtn.setAttribute('aria-pressed', 'true');
   for (const k in keys) keys[k] = false;
 }
 walkBtn.addEventListener('click', enterWalk);
-highBtn.addEventListener('click', () => { if (walking) { const r = ROOMS[regionAt(player.x, player.z, player.floor)]; goTo(r ? r.view : 'street'); } });
+highBtn.addEventListener('click', () => { if (walking) { const g = regionAt(player.x, player.z, player.floor), r = ROOMS[g === 'landing' ? 'watson' : g === 'upstairs' ? 'sitting' : g]; goTo(r ? r.view : 'street'); } });
 
 document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => goTo(b.dataset.view)));
 controls.addEventListener('start', () => { tween = null; document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', 'false')); });
@@ -3978,7 +4213,8 @@ function frame() {
   updateHorse(dt, t);
 
   // indoors the sky light fades, the fire casts shadows (High quality) and dust drifts
-  const here = walking ? (ROOMS[region] ? region : null) : inside, indoors = !!here, K = Math.min(1, dt * 3);
+  const upper = walking && (region === 'upstairs' || region === 'landing');
+  const here = walking ? (ROOMS[region] ? region : upper ? 'sitting' : null) : inside, indoors = !!here, K = Math.min(1, dt * 3);
   // out in the street, the rooms seen through their windows share the empty house's plain daylight
   if (!indoors && !fading && (!walking || region === 'street')) setRoom('empty');
   indoorK += ((indoors ? 1 : 0) - indoorK) * K;
@@ -3990,6 +4226,8 @@ function frame() {
   // point lights shine through walls, so the sitting room's are turned down while you are in another room
   sittingK += ((!indoors || here === 'sitting' ? 1 : 0) - sittingK) * K;
   fireLight.intensity = 7.5 * fl * sittingK; gasLight.intensity = 6.5 * sittingK; stairLight.intensity = 5 * sittingK;
+  // the same light serves the bracket over the bedroom door and the one on Watson's landing, whichever is nearer
+  if (upper && player.floor > 6.2) stairLight.position.set(-1.75, 10.0, -6.95); else stairLight.position.set(-1.61, 6.85, -6.0);
   if (oilLampLight) oilLampLight.intensity = 2.2 * sittingK;
   overMirror.visible = here === 'sitting' && highQuality;   // in Fast mode the glass keeps its plain tarnished look
   deskLight.intensity = 1.6 * sittingK * (1 + 0.04 * Math.sin(t * 5.3) + 0.03 * Math.sin(t * 11.7));
